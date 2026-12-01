@@ -251,8 +251,8 @@ body {
 }
 
 .app-logo {
-  width: 36px;
-  height: 36px;
+  width: 10px;
+  height: 10px;
   border-radius: 10px;
   background: linear-gradient(135deg, #06b6d4, #a855f7, #ec4899);
   display: flex;
@@ -440,7 +440,7 @@ body {
   border: 1px solid var(--border-color);
   border-radius: 20px;
   padding: 24px 16px;
-  max-width: 880px;
+  max-width: 700px;
   margin: 0 auto;
   box-shadow: var(--shadow);
   text-align: center;
@@ -1625,6 +1625,154 @@ body {
     z-index: 45;
   }
 
+/* ==========================================================
+   STEP 2: LOGO IMAGE, DUAL VIDEOS & PURSES POPUP STYLES
+   ========================================================== */
+.app-logo-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--accent-blue);
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.4);
+  flex-shrink: 0;
+}
+
+.intro-brand-logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  object-fit: cover;
+  border: 3px solid var(--accent-blue);
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.45);
+  margin: 0 auto 12px auto;
+  display: block;
+}
+
+.intro-card {
+  max-width: 980px;
+}
+
+.videos-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+@media (min-width: 768px) {
+  .videos-dual-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.video-card-item {
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+.video-card-item .video-wrapper {
+  margin: 8px 0 0 0;
+}
+
+.video-caption {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--accent-blue);
+  text-align: left;
+}
+
+/* Compact Purses Bar & Modal */
+.sticky-footer-bar {
+  justify-content: center;
+  padding: 7px 14px;
+}
+
+.btn-open-purses {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  color: #fff;
+  border: none;
+  padding: 7px 18px;
+  border-radius: 22px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4);
+}
+
+.purse-pill-count {
+  background: rgba(0, 0, 0, 0.28);
+  padding: 2px 9px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+}
+
+.modal-card.modal-wide {
+  max-width: 640px;
+}
+
+.purses-popup-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+@media (min-width: 600px) {
+  .purses-popup-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.purse-popup-card {
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-green);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.purse-popup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.purse-popup-team {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.purse-popup-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.purse-popup-rem {
+  color: var(--accent-green);
+  font-weight: 900;
+  font-size: 0.88rem;
+}
+
   /* Fixed Mobile Bottom App Navigation Bar */
   .mobile-bottom-nav {
     display: grid;
@@ -1768,4 +1916,231 @@ body {
     right: 10px;
     width: calc(100vw - 20px);
   }
+}
+
+/* ==========================================================
+   STEP 3: ARENA BUCKET BOXES & CLICKABLE TEAM BOXES
+   ========================================================== */
+.section-banner-head {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+
+.section-banner-head h3 {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--accent-blue);
+  margin-bottom: 2px;
+}
+
+.bucket-boxes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.bucket-box-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--accent-blue);
+  border-radius: 16px;
+  padding: 18px 16px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bucket-box-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent-green);
+  box-shadow: 0 12px 28px rgba(56, 189, 248, 0.28);
+}
+
+.bucket-box-card.completed {
+  border-top-color: var(--accent-green);
+  opacity: 0.85;
+}
+
+.bucket-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bucket-box-name {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.bucket-box-badge {
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent-blue);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 3px 10px;
+  border-radius: 14px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.bucket-box-card.completed .bucket-box-badge {
+  background: rgba(16, 185, 129, 0.18);
+  color: var(--accent-green);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.bucket-box-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.btn-back-buckets {
+  background: var(--bg-card-sub);
+  color: var(--accent-blue);
+  border: 1px solid var(--accent-blue);
+  padding: 7px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-back-buckets:hover {
+  background: var(--accent-blue);
+  color: #000;
+}
+
+.active-bucket-heading {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+/* Compact Clickable Team Boxes Grid */
+.team-boxes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.team-box-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--accent-purple);
+  border-radius: 16px;
+  padding: 18px 16px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.team-box-tile:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent-blue);
+  box-shadow: 0 12px 28px rgba(168, 85, 247, 0.28);
+}
+
+.team-box-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.2));
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  overflow: hidden;
+}
+
+.team-box-name {
+  font-size: 1.08rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
+.team-box-owner {
+  font-size: 0.76rem;
+  color: var(--accent-blue);
+  font-weight: 700;
+}
+
+.team-box-footer {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+/* ==========================================================
+   STEP 4: PLAYER CARD EDIT / DELETE ACTION BUTTONS
+   ========================================================== */
+.card-actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(56, 189, 248, 0.25);
+}
+
+.btn-card-edit,
+.btn-card-del {
+  flex: 1;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.btn-card-edit {
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent-blue);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.btn-card-edit:hover {
+  background: var(--accent-blue);
+  color: #000;
+}
+
+.btn-card-del {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.btn-card-del:hover {
+  background: #ef4444;
+  color: #fff;
 }

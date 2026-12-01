@@ -249,8 +249,9 @@ async function fetchInitialData() {
   renderReportsSummary();
 
   // Refresh active bucket view if one is currently selected
+  renderArenaBucketBoxes();
   if (state.activeBucket) {
-    onArenaBucketChange(true);
+    startBucketAuction(state.activeBucket, true);
   }
 
   setSyncStatus('online', 'Live');
@@ -279,8 +280,9 @@ function populateBucketDropdowns() {
     if (prevVal) arenaSel.value = prevVal;
   }
 
-  // Add Player & Owner Modal Dropdowns
-  [addPlayerSel, ownerBucketSel].forEach(sel => {
+  const editPlayerSel = document.getElementById('editPlayerBucket');
+  // Add Player, Edit Player & Owner Modal Dropdowns
+  [addPlayerSel, editPlayerSel, ownerBucketSel].forEach(sel => {
     if (!sel) return;
     sel.innerHTML = '';
     state.buckets.forEach(b => {
@@ -320,38 +322,70 @@ function populateBucketDropdowns() {
   });
 }
 
-// 8. BUCKET-DRIVEN AUCTION ARENA PROCEEDINGS
-function onArenaBucketChange(keepCurrentPlayer = false) {
-  const sel = document.getElementById('arenaBucketSelect');
-  const promptBox = document.getElementById('arenaSelectBucketPrompt');
-  const stageContainer = document.getElementById('arenaStageContainer');
-  if (!sel) return;
+// 8. CLICKABLE BUCKET BOXES & ARENA PROCEEDINGS
+function renderArenaBucketBoxes() {
+  const grid = document.getElementById('arenaBucketBoxesGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
 
-  state.activeBucket = sel.value;
+  state.buckets.forEach(b => {
+    const bPlayers = state.players.filter(p => p.Role.toLowerCase() === b.toLowerCase());
+    const availCount = bPlayers.filter(p => p.Status === 'PENDING').length;
+    const unsoldCount = bPlayers.filter(p => p.Status === 'UNSOLD').length;
+    const soldCount = bPlayers.filter(p => p.Status === 'SOLD').length;
+    const totalCount = bPlayers.length;
+    const pct = totalCount > 0 ? Math.round((soldCount / totalCount) * 100) : 0;
 
-  if (!state.activeBucket) {
-    promptBox?.classList.remove('hidden');
-    stageContainer?.classList.add('hidden');
-    updateBucketStatsBadges([]);
-    return;
-  }
+    const card = document.createElement('div');
+    card.className = `bucket-box-card ${availCount === 0 && totalCount > 0 ? 'completed' : ''}`;
+    card.innerHTML = `
+      <div class="bucket-box-top">
+        <span class="bucket-box-name">${b}</span>
+        <span class="bucket-box-badge">${availCount} available / ${totalCount} total</span>
+      </div>
+      <div class="purse-progress-track">
+        <div class="purse-progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="bucket-box-sub">
+        <span style="color:var(--accent-green);">Sold: ${soldCount}</span>
+        <span style="color:var(--accent-orange);">Unsold: ${unsoldCount}</span>
+        <span style="color:var(--accent-blue);">Start →</span>
+      </div>
+    `;
+    card.onclick = () => startBucketAuction(b, false);
+    grid.appendChild(card);
+  });
+}
 
-  promptBox?.classList.add('hidden');
-  stageContainer?.classList.remove('hidden');
+function showArenaBucketsGrid() {
+  state.activeBucket = '';
+  document.getElementById('arenaBucketsGridView')?.classList.remove('hidden');
+  document.getElementById('arenaStageContainer')?.classList.add('hidden');
+  renderArenaBucketBoxes();
+}
+
+function startBucketAuction(bucketName, keepCurrentPlayer = false) {
+  state.activeBucket = bucketName;
+  document.getElementById('arenaBucketsGridView')?.classList.add('hidden');
+  document.getElementById('arenaStageContainer')?.classList.remove('hidden');
+
+  const titleEl = document.getElementById('activeBucketTitle');
+  if (titleEl) titleEl.innerText = `🗂️ ${bucketName}`;
 
   const bucketPlayers = state.players.filter(
-    p => p.Role.toLowerCase() === state.activeBucket.toLowerCase()
+    p => p.Role.toLowerCase() === bucketName.toLowerCase()
   );
 
-  state.arenaQueueStatus = 'PENDING';
+  if (!keepCurrentPlayer) {
+    state.arenaQueueStatus = 'PENDING';
+  }
   updateBucketStatsBadges(bucketPlayers);
   renderArenaBucketQueue();
 
-  // Load ONLY available players (PENDING) from this bucket onto the stage; never show SOLD players in Arena
   if (
     keepCurrentPlayer &&
     state.activePlayer &&
-    state.activePlayer.Role.toLowerCase() === state.activeBucket.toLowerCase() &&
+    state.activePlayer.Role.toLowerCase() === bucketName.toLowerCase() &&
     state.activePlayer.Status === state.arenaQueueStatus
   ) {
     loadPlayerToStage(state.activePlayer.PlayerID);
@@ -544,6 +578,7 @@ async function recordAuction(status) {
   // Update bucket stats & immediately remove the SOLD/UNSOLD player from the Arena stage
   const bucketPlayers = state.players.filter(x => x.Role.toLowerCase() === state.activeBucket.toLowerCase());
   populateBucketDropdowns();
+  renderArenaBucketBoxes();
   updateBucketStatsBadges(bucketPlayers);
   renderArenaBucketQueue();
   renderPurseBar();
@@ -627,7 +662,11 @@ function renderPlayerCardsGrid(type) {
         <div class="card-subtext">📱 ${p.Mobile || '--'} • 🎂 ${p.Age ? p.Age + 'y' : '--'} • ${p.Area || ''}</div>
         <div class="card-bottom-row">
           <span class="card-points">${p.Status === 'SOLD' ? '₹' + p.SoldPrice.toLocaleString() : 'Base: ₹' + p.BasePrice.toLocaleString()}</span>
-          <span class="card-team-name">${team ? team.TeamName : 'Available'}</span>
+          <span class="card-team-name">${team ? renderLogoHTML(team.LogoURL, 16) + ' ' + team.TeamName : 'Available'}</span>
+        </div>
+        <div class="card-actions-bar">
+          <button type="button" class="btn-card-edit" onclick="event.stopPropagation(); openEditPlayerModal('${p.PlayerID}')">✏️ Edit</button>
+          <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deletePlayerRecord('${p.PlayerID}')">🗑️ Delete</button>
         </div>
       </div>
     `;
@@ -641,7 +680,11 @@ function renderPlayerCardsGrid(type) {
       if (arenaSel) {
         arenaSel.value = p.Role;
         state.activeBucket = p.Role;
+		startBucketAuction(p.Role, false);
         state.arenaQueueStatus = p.Status === 'UNSOLD' ? 'UNSOLD' : 'PENDING';
+        renderArenaBucketQueue();
+        loadPlayerToStage(p.PlayerID);
+        navigateTab('arena');
         document.getElementById('arenaSelectBucketPrompt')?.classList.add('hidden');
         document.getElementById('arenaStageContainer')?.classList.remove('hidden');
         const bucketPlayers = state.players.filter(x => x.Role.toLowerCase() === p.Role.toLowerCase());
@@ -664,68 +707,95 @@ function filterPlayerGrid(type) {
   });
 }
 
-// 12. RENDER TEAMS LEDGERS
+// 12. RENDER COMPACT TEAM BOXES & POPUP SQUAD LIST
 function renderTeamsLedgers() {
   const grid = document.getElementById('teamsCardGrid');
-  const quickTabs = document.getElementById('teamQuickTabs');
   if (!grid) return;
-
   grid.innerHTML = '';
-  if (quickTabs) quickTabs.innerHTML = '';
 
   state.teams.forEach(t => {
-    if (quickTabs) {
-      const chip = document.createElement('button');
-      chip.className = 'team-chip';
-      chip.innerText = t.TeamName.substring(0, 6);
-      quickTabs.appendChild(chip);
-    }
-
     const squad = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
     const used = squad.reduce((acc, p) => acc + Number(p.SoldPrice || 0), 0);
     const balance = t.TotalPurse - used;
 
-    const card = document.createElement('div');
-    card.className = 'team-ledger-card';
-    card.innerHTML = `
-      <div class="team-card-head">
-        <div class="team-head-left">
-          <div class="team-logo-sq">${t.LogoURL || '🏏'}</div>
-          <div>
-            <h4 class="team-card-title">${t.TeamName}</h4>
-            <span class="team-owner-sub">Owner: ${t.OwnerName}</span>
-          </div>
-        </div>
+    const box = document.createElement('div');
+    box.className = 'team-box-tile';
+    box.innerHTML = `
+      <div class="team-box-logo">${renderLogoHTML(t.LogoURL, 54)}</div>
+      <div class="team-box-name">${t.TeamName}</div>
+      <div class="team-box-owner">Owner: ${t.OwnerName}</div>
+      <div class="team-box-footer">
+        <span style="color:var(--accent-blue);">${squad.length} Players</span>
+        <span style="color:var(--accent-green);">Rem: ₹${balance.toLocaleString()}</span>
       </div>
-      <div class="team-metrics-row">
-        <div class="metric-item">
-          <span class="val blue">₹${(t.TotalPurse / 100000).toFixed(2)}L</span>
-          <span class="lbl">PURSE</span>
-        </div>
-        <div class="metric-item">
-          <span class="val pink">₹${(used / 100000).toFixed(2)}L</span>
-          <span class="lbl">USED</span>
-        </div>
-        <div class="metric-item">
-          <span class="val green">₹${balance.toLocaleString()}</span>
-          <span class="lbl">BALANCE</span>
-        </div>
-        <div class="metric-item">
-          <span class="val">${squad.length}/15</span>
-          <span class="lbl">PLAYERS</span>
-        </div>
-      </div>
-      <div class="team-roster-list">
-        ${squad.length === 0 ? '<div class="roster-row" style="color:var(--text-muted)">No players assigned yet</div>' : squad.map((p, idx) => `
-          <div class="roster-row">
-            <span>${idx + 1}. <strong>${p.PlayerName}</strong> (${p.Role})</span>
-            <span class="roster-price-badge">₹${Number(p.SoldPrice).toLocaleString()}</span>
-          </div>
-        `).join('')}
+      <div class="card-actions-bar" style="width:100%;">
+        <button type="button" class="btn-card-edit" onclick="event.stopPropagation(); openEditTeamModal('${t.TeamID}')">✏️ Edit / Logo</button>
       </div>
     `;
-    grid.appendChild(card);
+    box.onclick = () => openTeamSquadPopup(t.TeamID);
+    grid.appendChild(box);
   });
+}
+
+function openTeamSquadPopup(teamId) {
+  const t = state.teams.find(x => x.TeamID.toString() === teamId.toString());
+  if (!t) return;
+
+  const squad = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
+  const used = squad.reduce((acc, p) => acc + Number(p.SoldPrice || 0), 0);
+  const balance = t.TotalPurse - used;
+
+  const headEl = document.getElementById('squadModalHeaderTitle');
+  if (headEl) {
+    headEl.innerHTML = `
+      ${renderLogoHTML(t.LogoURL, 34)}
+      <div>
+        <h3 style="margin:0;font-size:1.05rem;">${t.TeamName}</h3>
+        <span style="font-size:0.74rem;color:var(--accent-blue);font-weight:700;">Owner: ${t.OwnerName}</span>
+      </div>
+    `;
+  }
+
+  const metricsEl = document.getElementById('squadModalMetrics');
+  if (metricsEl) {
+    metricsEl.innerHTML = `
+      <div class="metric-item">
+        <span class="val blue">₹${(t.TotalPurse / 100000).toFixed(2)}L</span>
+        <span class="lbl">PURSE</span>
+      </div>
+      <div class="metric-item">
+        <span class="val pink">₹${(used / 100000).toFixed(2)}L</span>
+        <span class="lbl">USED</span>
+      </div>
+      <div class="metric-item">
+        <span class="val green">₹${balance.toLocaleString()}</span>
+        <span class="lbl">BALANCE</span>
+      </div>
+      <div class="metric-item">
+        <span class="val">${squad.length}/15</span>
+        <span class="lbl">PLAYERS</span>
+      </div>
+    `;
+  }
+
+  const listEl = document.getElementById('squadModalPlayersList');
+  if (listEl) {
+    if (squad.length === 0) {
+      listEl.innerHTML = '<div class="roster-row" style="color:var(--text-muted);justify-content:center;padding:18px;">No players acquired yet</div>';
+    } else {
+      listEl.innerHTML = squad.map((p, idx) => `
+        <div class="roster-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img src="${p.PhotoURL || `https://placehold.co/60x60/0a1128/38bdf8?text=${encodeURIComponent(p.PlayerName[0] || 'P')}`}" style="width:32px;height:32px;border-radius:6px;object-fit:cover;" />
+            <span>${idx + 1}. <strong>${p.PlayerName}</strong> <span style="color:var(--text-muted);font-size:0.72rem;">(${p.Role})</span></span>
+          </div>
+          <span class="roster-price-badge">₹${Number(p.SoldPrice).toLocaleString()}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  openModal('modalTeamSquad');
 }
 
 // 13. RENDER LIVE UPDATES TIMELINE
@@ -801,7 +871,7 @@ function renderReportsSummary() {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><strong>${t.LogoURL || '🏏'} ${t.TeamName}</strong></td>
+      <td><strong>${renderLogoHTML(t.LogoURL, 22)} ${t.TeamName}</strong></td>
       <td>${t.OwnerName}</td>
       <td>${squad.length} Players</td>
       <td>₹${t.TotalPurse.toLocaleString()}</td>
@@ -812,22 +882,76 @@ function renderReportsSummary() {
   });
 }
 
-// 15. PURSE BAR
+// 15. PURSE BAR & DEDICATED PURSES POPUP
 function renderPurseBar() {
-  const bar = document.getElementById('stickyPurseBar');
-  if (!bar) return;
-  bar.innerHTML = '';
+  const pill = document.getElementById('purseSummaryPill');
+  if (pill) {
+    pill.innerText = `${state.teams.length} Teams`;
+  }
+  renderPursesPopupContent();
+}
+
+function openPursesModal() {
+  renderPursesPopupContent();
+  openModal('modalPurses');
+}
+
+function renderPursesPopupContent() {
+  const container = document.getElementById('pursesPopupList');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (state.teams.length === 0) {
+    container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No teams added yet.</p>';
+    return;
+  }
+
+  // Enforce grid layout directly on the container
+  container.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;max-height:65vh;overflow-y:auto;padding:4px 2px;';
 
   state.teams.forEach(t => {
     const bought = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
     const spent = bought.reduce((sum, p) => sum + Number(p.SoldPrice || 0), 0);
     const rem = t.TotalPurse - spent;
+    const remPct = t.TotalPurse > 0 ? Math.max(0, Math.min(100, Math.round((rem / t.TotalPurse) * 100))) : 0;
 
-    const chip = document.createElement('div');
-    chip.className = 'purse-chip';
-    chip.innerHTML = `<strong>${t.TeamName}</strong>: ${bought.length} plyrs | Rem: ₹${rem.toLocaleString()}`;
-    bar.appendChild(chip);
+    const card = document.createElement('div');
+    card.className = 'purse-popup-card';
+    card.style.cssText = 'background:rgba(19,34,74,0.95);border:1px solid rgba(56,189,248,0.35);border-top:3px solid #10b981;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+
+    card.innerHTML = `
+      <div style="font-size:0.86rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${t.TeamName}">
+        ${renderLogoHTML(t.LogoURL, 22)}
+        <span>${t.TeamName}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+        <div style="background:#060b19;border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:5px 2px;text-align:center;">
+          <span style="display:block;font-size:0.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;">Plyrs</span>
+          <span style="display:block;font-size:0.74rem;font-weight:900;color:#38bdf8;margin-top:2px;">${bought.length}</span>
+        </div>
+        <div style="background:#060b19;border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:5px 2px;text-align:center;">
+          <span style="display:block;font-size:0.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;">Used</span>
+          <span style="display:block;font-size:0.74rem;font-weight:900;color:#f43f5e;margin-top:2px;">₹${(spent / 1000).toFixed(1)}k</span>
+        </div>
+        <div style="background:#060b19;border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:5px 2px;text-align:center;">
+          <span style="display:block;font-size:0.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;">Rem</span>
+          <span style="display:block;font-size:0.74rem;font-weight:900;color:#10b981;margin-top:2px;">₹${(rem / 1000).toFixed(1)}k</span>
+        </div>
+      </div>
+      <div style="width:100%;height:5px;background:rgba(148,163,184,0.2);border-radius:5px;overflow:hidden;">
+        <div style="height:100%;width:${remPct}%;background:linear-gradient(90deg,#10b981,#38bdf8);border-radius:5px;"></div>
+      </div>
+    `;
+    container.appendChild(card);
   });
+}
+
+// Helper to render either an image URL or emoji for Team Logo
+function renderLogoHTML(logoVal, size = 32) {
+  if (logoVal && (logoVal.startsWith('http://') || logoVal.startsWith('https://') || logoVal.startsWith('./') || logoVal.startsWith('data:'))) {
+    return `<img src="${logoVal}" alt="Logo" style="width:${size}px;height:${size}px;border-radius:6px;object-fit:cover;vertical-align:middle;" />`;
+  }
+  return `<span>${logoVal || '🏏'}</span>`;
 }
 
 // 16. ADD PLAYER & PHOTO COMPRESSION
@@ -945,11 +1069,134 @@ async function submitNewPlayer(e) {
   }
 }
 
+// EDIT & DELETE PLAYER HANDLERS
+function previewEditPlayerImage(input) {
+  const preview = document.getElementById('editPlayerPhotoPreview');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.src = e.target.result;
+      preview.classList.remove('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function openEditPlayerModal(playerId) {
+  const p = state.players.find(x => x.PlayerID.toString() === playerId.toString());
+  if (!p) return;
+
+  populateBucketDropdowns();
+  document.getElementById('formEditPlayer').reset();
+  document.getElementById('editOriginalPlayerID').value = p.PlayerID;
+  document.getElementById('editPlayerID').value = p.PlayerID;
+  document.getElementById('editPlayerName').value = p.PlayerName;
+  document.getElementById('editPlayerBucket').value = p.Role;
+  document.getElementById('editPlayerCategory').value = p.Category || 'Regular';
+  document.getElementById('editPlayerBasePrice').value = p.BasePrice;
+  document.getElementById('editPlayerArea').value = p.Area || '';
+  document.getElementById('editPlayerMobile').value = p.Mobile || '';
+  document.getElementById('editPlayerAge').value = p.Age || '';
+  document.getElementById('editPlayerBatting').value = p.BattingStyle || 'Right Hand';
+  document.getElementById('editPlayerBowling').value = p.BowlingStyle || 'None';
+
+  const preview = document.getElementById('editPlayerPhotoPreview');
+  if (p.PhotoURL) {
+    preview.src = p.PhotoURL;
+    preview.classList.remove('hidden');
+  } else {
+    preview.classList.add('hidden');
+  }
+
+  openModal('modalEditPlayer');
+}
+
+async function submitEditPlayer(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnUpdatePlayer');
+  btn.disabled = true;
+  btn.innerText = '⏳ Updating...';
+  setSyncStatus('syncing', 'Updating...');
+
+  const fileInput = document.getElementById('editPlayerPhotoFile');
+  let imageBase64 = '';
+  let imageName = '';
+
+  if (fileInput.files && fileInput.files[0]) {
+    imageName = fileInput.files[0].name;
+    imageBase64 = await compressPhoto(fileInput.files[0]);
+  }
+
+  const payload = {
+    originalPlayerID: document.getElementById('editOriginalPlayerID').value.trim(),
+    playerID: document.getElementById('editPlayerID').value.trim(),
+    playerName: document.getElementById('editPlayerName').value.trim(),
+    role: document.getElementById('editPlayerBucket').value,
+    category: document.getElementById('editPlayerCategory').value,
+    basePrice: Number(document.getElementById('editPlayerBasePrice').value),
+    area: document.getElementById('editPlayerArea').value.trim(),
+    mobile: document.getElementById('editPlayerMobile').value.trim(),
+    age: document.getElementById('editPlayerAge').value,
+    battingStyle: document.getElementById('editPlayerBatting').value,
+    bowlingStyle: document.getElementById('editPlayerBowling').value.trim(),
+    imageBase64: imageBase64,
+    imageName: imageName,
+    imageType: 'image/jpeg'
+  };
+
+  try {
+    const res = await apiRequest('', 'POST', { action: 'editPlayer', payload: payload });
+    if (!res.success) throw new Error(res.error || 'Update failed');
+
+    const msg = `✏️ Player Updated: #${payload.playerID} ${payload.playerName} (${payload.role})`;
+    logUserActivity(msg, 'player');
+    showToast(msg, 'info');
+
+    closeModal('modalEditPlayer');
+    await fetchInitialData();
+  } catch (err) {
+    showToast('Failed to update player: ' + err.message, 'error');
+    setSyncStatus('error', 'Failed');
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Update Player';
+  }
+}
+
+async function deletePlayerRecord(playerId) {
+  const p = state.players.find(x => x.PlayerID.toString() === playerId.toString());
+  if (!p) return;
+
+  if (!confirm(`Are you sure you want to permanently delete #${p.PlayerID} ${p.PlayerName}?`)) {
+    return;
+  }
+
+  setSyncStatus('syncing', 'Deleting...');
+  try {
+    const res = await apiRequest('', 'POST', {
+      action: 'deletePlayer',
+      payload: { playerID: p.PlayerID }
+    });
+    if (!res.success) throw new Error(res.error || 'Delete failed');
+
+    const msg = `🗑️ Player Deleted: #${p.PlayerID} ${p.PlayerName}`;
+    logUserActivity(msg, 'unsold');
+    showToast(msg, 'unsold');
+
+    await fetchInitialData();
+  } catch (err) {
+    showToast('Failed to delete player: ' + err.message, 'error');
+    setSyncStatus('error', 'Failed');
+  }
+}
+
+
 // 17. ADD TEAM + OPTIONAL PLAYING OWNER DIRECT ASSIGNMENT
 function openAddTeamModal() {
   document.getElementById('formAddTeam').reset();
   document.getElementById('playingOwnerFields').classList.add('hidden');
   document.getElementById('ownerPhotoPreview').classList.add('hidden');
+  document.getElementById('newTeamLogoPreview')?.classList.add('hidden');
   
   const nextTeamId = state.teams.length > 0 ? Math.max(...state.teams.map(t => Number(t.TeamID) || 0)) + 1 : 1;
   const nextPlayerId = state.players.length > 0 ? Math.max(...state.players.map(p => Number(p.PlayerID) || 0)) + 1 : 1;
@@ -957,6 +1204,18 @@ function openAddTeamModal() {
   document.getElementById('newTeamID').value = nextTeamId;
   document.getElementById('ownerPlayerID').value = nextPlayerId;
   openModal('modalAddTeam');
+}
+
+function previewTeamLogoImage(input) {
+  const preview = document.getElementById('newTeamLogoPreview');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.src = e.target.result;
+      preview.classList.remove('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
 }
 
 function togglePlayingOwnerFields() {
@@ -973,14 +1232,25 @@ async function submitNewTeam(e) {
   btn.innerText = '⏳ Saving Team...';
   setSyncStatus('syncing', 'Saving...');
 
-  const teamPayload = {
-    teamID: document.getElementById('newTeamID').value.trim(),
-    teamName: document.getElementById('newTeamName').value.trim(),
-    ownerName: document.getElementById('newTeamOwner').value.trim(),
-    logoURL: document.getElementById('newTeamLogo').value.trim() || '🏏',
-    totalPurse: Number(document.getElementById('newTeamPurse').value || 100000)
-  };
+	const logoInput = document.getElementById('newTeamLogoFile');
+	  let logoBase64 = '';
+	  let logoName = '';
+	  if (logoInput && logoInput.files && logoInput.files[0]) {
+		logoName = logoInput.files[0].name;
+		logoBase64 = await compressPhoto(logoInput.files[0]);
+	  }
 
+	  const teamPayload = {
+		teamID: document.getElementById('newTeamID').value.trim(),
+		teamName: document.getElementById('newTeamName').value.trim(),
+		ownerName: document.getElementById('newTeamOwner').value.trim(),
+		logoURL: document.getElementById('newTeamLogo').value.trim() || '🏏',
+		logoBase64: logoBase64,
+		logoName: logoName,
+		logoType: 'image/jpeg',
+		totalPurse: Number(document.getElementById('newTeamPurse').value || 100000)
+	  };
+  
   const isPlayingOwner = document.getElementById('isPlayingOwner').checked;
 
   try {
@@ -1046,6 +1316,87 @@ async function submitNewTeam(e) {
   } finally {
     btn.disabled = false;
     btn.innerText = 'Save Team';
+  }
+}
+
+function previewEditTeamLogoImage(input) {
+  const preview = document.getElementById('editTeamLogoPreview');
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.src = e.target.result;
+      preview.classList.remove('hidden');
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function openEditTeamModal(teamId) {
+  const t = state.teams.find(x => x.TeamID.toString() === teamId.toString());
+  if (!t) return;
+
+  document.getElementById('formEditTeam').reset();
+  document.getElementById('editOriginalTeamID').value = t.TeamID;
+  document.getElementById('editTeamID').value = t.TeamID;
+  document.getElementById('editTeamName').value = t.TeamName;
+  document.getElementById('editTeamOwner').value = t.OwnerName;
+  document.getElementById('editTeamPurse').value = t.TotalPurse;
+  document.getElementById('editTeamLogo').value = t.LogoURL || '';
+
+  const preview = document.getElementById('editTeamLogoPreview');
+  if (t.LogoURL && (t.LogoURL.startsWith('http') || t.LogoURL.startsWith('data:'))) {
+    preview.src = t.LogoURL;
+    preview.classList.remove('hidden');
+  } else {
+    preview.classList.add('hidden');
+  }
+
+  openModal('modalEditTeam');
+}
+
+async function submitEditTeam(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnUpdateTeam');
+  btn.disabled = true;
+  btn.innerText = '⏳ Updating Team...';
+  setSyncStatus('syncing', 'Updating...');
+
+  const logoInput = document.getElementById('editTeamLogoFile');
+  let logoBase64 = '';
+  let logoName = '';
+  if (logoInput && logoInput.files && logoInput.files[0]) {
+    logoName = logoInput.files[0].name;
+    logoBase64 = await compressPhoto(logoInput.files[0]);
+  }
+
+  const payload = {
+    originalTeamID: document.getElementById('editOriginalTeamID').value.trim(),
+    teamID: document.getElementById('editTeamID').value.trim(),
+    teamName: document.getElementById('editTeamName').value.trim(),
+    ownerName: document.getElementById('editTeamOwner').value.trim(),
+    totalPurse: Number(document.getElementById('editTeamPurse').value || 100000),
+    logoURL: document.getElementById('editTeamLogo').value.trim() || '🏏',
+    logoBase64: logoBase64,
+    logoName: logoName,
+    logoType: 'image/jpeg'
+  };
+
+  try {
+    const res = await apiRequest('', 'POST', { action: 'editTeam', payload: payload });
+    if (!res.success) throw new Error(res.error || 'Team update failed');
+
+    const msg = `✏️ Team Updated: ${payload.teamName}`;
+    logUserActivity(msg, 'team');
+    showToast(msg, 'info');
+
+    closeModal('modalEditTeam');
+    await fetchInitialData();
+  } catch (err) {
+    showToast('Failed to update team: ' + err.message, 'error');
+    setSyncStatus('error', 'Failed');
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Update Team';
   }
 }
 
@@ -1286,7 +1637,7 @@ async function exportPlayerCatalogPDF() {
   }
 }
 
-function exportTeamsPDF() {
+async function exportTeamsPDF() {
   if (state.teams.length === 0) {
     showToast('No teams available to export.', 'error');
     return;
@@ -1305,7 +1656,7 @@ function exportTeamsPDF() {
 
   let currentY = 28;
 
-  state.teams.forEach((t) => {
+  for (const t of state.teams) {
     const squad = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
     const used = squad.reduce((sum, p) => sum + Number(p.SoldPrice || 0), 0);
     const balance = t.TotalPurse - used;
@@ -1316,15 +1667,27 @@ function exportTeamsPDF() {
     }
 
     doc.setFillColor(16, 31, 66);
-    doc.rect(14, currentY, pageWidth - 28, 12, 'F');
+    doc.rect(14, currentY, pageWidth - 28, 13, 'F');
+
+    let textStartX = 18;
+    if (t.LogoURL && t.LogoURL.startsWith('http')) {
+      const logoB64 = await getImageBase64ForPDF(t.LogoURL);
+      if (logoB64) {
+        try {
+          doc.addImage(logoB64, 'JPEG', 16, currentY + 1.5, 10, 10);
+          textStartX = 29;
+        } catch (e) {}
+      }
+    }
+
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(10.5);
     doc.setFont('helvetica', 'bold');
-    doc.text(`${t.TeamName.toUpperCase()}  (Owner: ${t.OwnerName})`, 18, currentY + 8);
+    doc.text(`${t.TeamName.toUpperCase()}  (Owner: ${t.OwnerName})`, textStartX, currentY + 8.5);
 
     doc.setFontSize(8.5);
     doc.setTextColor(56, 189, 248);
-    doc.text(`Purse: Rs.${t.TotalPurse.toLocaleString()} | Used: Rs.${used.toLocaleString()} | Bal: Rs.${balance.toLocaleString()}`, pageWidth - 18, currentY + 8, { align: 'right' });
+    doc.text(`Purse: Rs.${t.TotalPurse.toLocaleString()} | Used: Rs.${used.toLocaleString()} | Bal: Rs.${balance.toLocaleString()}`, pageWidth - 18, currentY + 8.5, { align: 'right' });
 
     const tableRows = squad.length > 0
       ? squad.map((p, idx) => [
@@ -1338,7 +1701,7 @@ function exportTeamsPDF() {
       : [['-', '-', 'No players acquired yet', '-', '-', '-']];
 
     doc.autoTable({
-      startY: currentY + 13,
+      startY: currentY + 14,
       margin: { left: 14, right: 14 },
       head: [['#', 'ID', 'Player Name', 'Bucket', 'Mobile', 'Price']],
       body: tableRows,
@@ -1349,7 +1712,7 @@ function exportTeamsPDF() {
     });
 
     currentY = doc.lastAutoTable.finalY + 10;
-  });
+  }
 
   doc.save('GBCL_All_Teams_Squads.pdf');
   showToast('Teams & Squads PDF downloaded!', 'info');

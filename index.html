@@ -6,10 +6,10 @@
   <title>GBCL Auction Day Manager</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#070d1f" />
-  <link rel="apple-touch-icon" href="icon-512.png" />
+  <link rel="apple-touch-icon" href="icon-81.png" />
   
   <!-- Custom Crisp Stadium & Single-Row Header Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 
   <!-- SheetJS & jsPDF CDN for Exports -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -40,9 +40,9 @@
   <!-- SINGLE-ROW FULL-WIDTH TOP HEADER & NAVIGATION -->
   <header class="app-header">
     <div class="header-single-row">
-      <!-- Left: Brand Identity -->
-      <div class="header-brand">
-        <div class="app-logo">🏏</div>
+      <!-- Left: Brand Identity -->	
+	  <div class="header-brand">
+        <img src="./icon-512.jpeg" alt="Golden Boys Logo" class="app-logo-img" width="38" height="38" style="width:38px;height:38px;object-fit:cover;border-radius:10px;" />
         <div class="brand-text">
           <h1 class="app-title">GBCL AUCTION</h1>
           <p class="app-subtitle">Golden Boys Auction Tournament</p>
@@ -106,59 +106,83 @@
     <section id="tab-intro" class="tab-pane active">
       <div class="intro-card">
         <div class="intro-glow"></div>
-        <div class="intro-header">
-          <span class="badge-tag">✨ Season 2026 Live</span>
+		<div class="intro-header">
+          <img src="./icon-512.jpeg" alt="Golden Boys Crest" class="intro-brand-logo" width="76" height="76" style="width:76px;height:76px;object-fit:cover;border-radius:16px;" />
+          <div><span class="badge-tag">✨ Season 2026 Live</span></div>
           <h2>Welcome to Golden Boys Auction Tournament</h2>
-          <p>Watch the official tournament promo before heading into the live player bidding arena.</p>
+          <p>Watch the official tournament promos before heading into the live player bidding arena.</p>
         </div>
 
-        <div class="video-wrapper">
-          <video 
-            id="tournamentVideo"
-            src="./Golden_Boys.mp4" 
-            controls 
-            playsinline 
-            preload="metadata">
-            Your browser does not support the video tag.
-          </video>
+        <div class="videos-dual-grid">
+          <div class="video-card-item">
+            <span class="video-caption">🎬 Tournament Promo 1</span>
+            <div class="video-wrapper">
+              <video 
+                id="tournamentVideo1"
+                src="./Golden_Boys.mp4" 
+                controls 
+                playsinline 
+                preload="metadata">
+                Your browser does not support the video tag.
+              </video>
+            </div>
+          </div>
+
+          <div class="video-card-item">
+            <span class="video-caption">🔥 Tournament Promo 2</span>
+            <div class="video-wrapper">
+              <!-- Replace ./Golden_Boys_2.mp4 with your 2nd video file or Google Drive preview link -->
+              <video 
+                id="tournamentVideo2"
+                src="./Golden_Boys_2.mp4" 
+                controls 
+                playsinline 
+                preload="metadata">
+                Your browser does not support the video tag.
+              </video>
+            </div>
+          </div>
         </div>
 
         <div class="intro-actions">
           <button class="btn-primary-large" onclick="navigateTab('arena')">Enter Auction Arena ⚡</button>
           <button class="btn-secondary-large" onclick="navigateTab('teams')">View Franchises 🏏</button>
+          <button class="btn-secondary-large" onclick="openPursesModal()">💰 View Team Purses</button>
         </div>
       </div>
     </section>
 
-    <!-- 2. AUCTION ARENA VIEW (WITH BUCKET SELECTOR) -->
+    <!-- 2. AUCTION ARENA VIEW (CLICKABLE BUCKET BOXES -> LIVE AUCTION STAGE) -->
     <section id="tab-arena" class="tab-pane">
-      
-      <!-- BUCKET SELECTION BAR TO RUN AUCTION PROCEEDINGS -->
-      <div class="bucket-control-bar">
-        <div class="bucket-select-wrap">
-          <label for="arenaBucketSelect">🗂️ Active Auction Bucket:</label>
-          <select id="arenaBucketSelect" onchange="onArenaBucketChange()">
-            <option value="">-- Select a Bucket to Start Auction --</option>
-          </select>
+
+      <!-- VIEW A: CLICKABLE BUCKET BOXES GRID -->
+      <div id="arenaBucketsGridView">
+        <div class="section-banner-head">
+          <div>
+            <h3>🗂️ Select a Player Bucket to Start Auction</h3>
+            <p class="subtitle-small">Click any bucket box below to launch live bidding for its available players</p>
+          </div>
         </div>
-        <div class="bucket-stats-pills">
-          <span id="bucketPendingBadge" class="b-pill blue">Pending: 0</span>
-          <span id="bucketSoldBadge" class="b-pill green">Sold: 0</span>
-          <span id="bucketUnsoldBadge" class="b-pill orange">Unsold: 0</span>
-        </div>
+        <div id="arenaBucketBoxesGrid" class="bucket-boxes-grid"></div>
       </div>
 
-      <div id="hammerResultBanner" class="hammer-banner hidden"></div>
-
-      <!-- PROMPT MESSAGE WHEN NO BUCKET IS SELECTED -->
-      <div id="arenaSelectBucketPrompt" class="empty-bucket-prompt">
-        <div class="prompt-icon">🗂️</div>
-        <h3>Choose a Player Bucket Above to Start Bidding</h3>
-        <p>Select a bucket (e.g. Batsman, Middle Order Batsman, All Rounders, Hard Hitter, Bowlers) to load only players from that category into the auction queue.</p>
-      </div>
-
-      <!-- MAIN STAGE CARD (SHOWN ONCE BUCKET IS SELECTED) -->
+      <!-- VIEW B: ACTIVE AUCTION STAGE (SHOWN ONCE A BUCKET BOX IS CLICKED) -->
       <div id="arenaStageContainer" class="hidden">
+        <!-- Top Active Bucket Header Bar with Back Button -->
+        <div class="bucket-control-bar">
+          <div class="bucket-select-wrap">
+            <button type="button" class="btn-back-buckets" onclick="showArenaBucketsGrid()">← All Buckets</button>
+            <h3 id="activeBucketTitle" class="active-bucket-heading">Bucket Name</h3>
+          </div>
+          <div class="bucket-stats-pills">
+            <span id="bucketPendingBadge" class="b-pill blue">Pending: 0</span>
+            <span id="bucketSoldBadge" class="b-pill green">Sold: 0</span>
+            <span id="bucketUnsoldBadge" class="b-pill orange">Unsold: 0</span>
+          </div>
+        </div>
+
+        <div id="hammerResultBanner" class="hammer-banner hidden"></div>
+
         <div id="arenaDeckCard" class="arena-deck">
           <div class="arena-left">
             <div class="photo-box">
@@ -167,7 +191,7 @@
             </div>
             <div class="player-meta-row">
               <p id="stagePlayerID" class="player-id-text">ID: --</p>
-              <span id="stageCategory" class="player-category-text">Bucket: --</span>
+              <span id="stageCategory" class="player-category-text">Category: --</span>
             </div>
           </div>
 
@@ -179,7 +203,7 @@
               </div>
               <div class="price-stack">
                 <span class="label-muted">Base Price</span>
-                <p id="stageBasePrice" class="accent-price">₹0</p>
+                <p id="stageBasePrice" class="accent-price">₹1,000</p>
               </div>
             </div>
 
@@ -243,15 +267,31 @@
       </div>
     </section>
 
-    <!-- 3. TEAMS SQUADS PAGE -->
+	<!-- 3. TEAMS PAGE (COMPACT CLICKABLE TEAM BOXES -> POPUP SQUAD LIST) -->
     <section id="tab-teams" class="tab-pane">
-      <div id="teamQuickTabs" class="team-quick-bar"></div>
       <div class="action-bar-right">
         <button class="btn-action secondary" onclick="exportTeamsPDF()">📄 Export All Teams PDF</button>
         <button class="btn-action" onclick="openAddTeamModal()">+ Add Team</button>
       </div>
-      <div id="teamsCardGrid" class="teams-grid"></div>
+      <div id="teamsCardGrid" class="team-boxes-grid"></div>
     </section>
+	
+	<!-- MODAL: TEAM SQUAD DETAILS POPUP -->
+	  <div id="modalTeamSquad" class="modal-overlay hidden" onclick="closeModal('modalTeamSquad')">
+		<div class="modal-card modal-wide" onclick="event.stopPropagation()">
+		  <div class="modal-header">
+			<div id="squadModalHeaderTitle" style="display:flex;align-items:center;gap:10px;">
+			  <h3>Team Squad</h3>
+			</div>
+			<button class="close-x" onclick="closeModal('modalTeamSquad')">&times;</button>
+		  </div>
+		  <div id="squadModalMetrics" class="team-metrics-row" style="margin-bottom:14px;"></div>
+		  <div id="squadModalPlayersList" class="team-roster-list" style="max-height:55vh;"></div>
+		  <div class="modal-footer">
+			<button type="button" class="btn-submit" onclick="closeModal('modalTeamSquad')">Close</button>
+		  </div>
+		</div>
+	  </div>
 
     <!-- 4. UPCOMING PLAYERS PAGE (WITH BUCKET FILTER) -->
     <section id="tab-upcoming" class="tab-pane">
@@ -403,10 +443,28 @@
   </main>
 
   <!-- STICKY TEAM PURSE BAR (SITS ABOVE MOBILE NAV ON PHONE, BOTTOM ON DESKTOP) -->
+  <!-- COMPACT PURSES TRIGGER BAR -->
   <aside class="sticky-footer-bar">
-    <span class="bar-title">PURSES:</span>
-    <div id="stickyPurseBar" class="purse-chips-row"></div>
+    <button type="button" class="btn-open-purses" onclick="openPursesModal()">
+      <span>💰</span>
+      <span>PURSES & BALANCES</span>
+      <span id="purseSummaryPill" class="purse-pill-count">View All Teams</span>
+    </button>
   </aside>
+
+  <!-- MODAL: TEAM PURSES & BALANCES POPUP -->
+  <div id="modalPurses" class="modal-overlay hidden" onclick="closeModal('modalPurses')">
+    <div class="modal-card modal-wide" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>💰 Live Team Purses & Balances</h3>
+        <button class="close-x" onclick="closeModal('modalPurses')">&times;</button>
+      </div>
+      <div id="pursesPopupList" class="purses-popup-grid"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-submit" onclick="closeModal('modalPurses')">Close</button>
+      </div>
+    </div>
+  </div>
 
   <!-- DEDICATED MOBILE BOTTOM APP NAVIGATION BAR (VISIBLE ON MOBILE < 960px) -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
@@ -507,11 +565,11 @@
         <div class="form-row">
           <div class="form-col">
             <label>Base Price (₹) *</label>
-            <input type="number" id="newPlayerBasePrice" required placeholder="e.g. 2000" />
+            <input type="number" id="newPlayerBasePrice" value=1000 />
           </div>
           <div class="form-col">
             <label>Area / Locality</label>
-            <input type="text" id="newPlayerArea" placeholder="e.g. Nagpur" />
+            <input type="text" id="newPlayerArea" placeholder="e.g. Sruya Nagar" />
           </div>
         </div>
 
@@ -536,7 +594,16 @@
           </div>
           <div class="form-col">
             <label>Bowling Style</label>
-            <input type="text" id="newPlayerBowling" placeholder="RH Fast" />
+            <select id="newPlayerBowling">
+              <option value="Right Arm Fast">Right Arm Fast</option>
+              <option value="Right Arm Medium Fast">Right Arm Medium Fast</option>
+              <option value="Right Arm Cutter">Right Arm Cutter</option>
+              <option value="Left Arm Fast">Left Arm Fast</option>
+              <option value="Left Arm Medium Fast">Left Arm Medium Fast</option>
+              <option value="Left Arm Cutter">Left Arm Cutter</option>
+              <option value="Spin">Spin</option>
+              <option value="None">None</option>
+            </select>
           </div>
         </div>
 
@@ -555,6 +622,95 @@
       </form>
     </div>
   </div>
+
+<!-- MODAL: EDIT PLAYER -->
+  <div id="modalEditPlayer" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>✏️ Edit Player Details</h3>
+        <button class="close-x" onclick="closeModal('modalEditPlayer')">&times;</button>
+      </div>
+      <form id="formEditPlayer" onsubmit="submitEditPlayer(event)">
+        <input type="hidden" id="editOriginalPlayerID" />
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Player ID *</label>
+            <input type="text" id="editPlayerID" required />
+          </div>
+          <div class="form-col">
+            <label>Player Name *</label>
+            <input type="text" id="editPlayerName" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Player Bucket (Role) *</label>
+            <select id="editPlayerBucket" required></select>
+          </div>
+          <div class="form-col">
+            <label>Player Category *</label>
+            <select id="editPlayerCategory">
+              <option value="Regular">Regular</option>
+              <option value="Reserve Player">Reserve Player</option>
+              <option value="Playing Owner">Playing Owner</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Base Price (₹) *</label>
+            <input type="number" id="editPlayerBasePrice" required />
+          </div>
+          <div class="form-col">
+            <label>Area / Locality</label>
+            <input type="text" id="editPlayerArea" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Mobile Number *</label>
+            <input type="tel" id="editPlayerMobile" required />
+          </div>
+          <div class="form-col">
+            <label>Age</label>
+            <input type="number" id="editPlayerAge" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Batting Style</label>
+            <select id="editPlayerBatting">
+              <option value="Right Hand">Right Hand</option>
+              <option value="Left Hand">Left Hand</option>
+            </select>
+          </div>
+          <div class="form-col">
+            <label>Bowling Style</label>
+            <input type="text" id="editPlayerBowling" placeholder="e.g. Right Arm Fast" />
+          </div>
+        </div>
+
+        <div class="form-file-box">
+          <label>Replace Player Photograph (Optional)</label>
+          <div class="file-preview-wrap">
+            <input type="file" id="editPlayerPhotoFile" accept="image/*" onchange="previewEditPlayerImage(this)" />
+            <img id="editPlayerPhotoPreview" class="photo-preview hidden" alt="Preview" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeModal('modalEditPlayer')">Cancel</button>
+          <button type="submit" id="btnUpdatePlayer" class="btn-submit">Update Player</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 
   <!-- MODAL: ADD TEAM (WITH PLAYING OWNER OPTION) -->
   <div id="modalAddTeam" class="modal-overlay hidden">
@@ -580,14 +736,22 @@
           <input type="text" id="newTeamOwner" required placeholder="Full Name" />
         </div>
 
-        <div class="form-row">
-          <div class="form-col">
-            <label>Logo (Emoji / Symbol)</label>
-            <input type="text" id="newTeamLogo" placeholder="🦁" />
-          </div>
+		<div class="form-row">
           <div class="form-col">
             <label>Total Purse (₹) *</label>
             <input type="number" id="newTeamPurse" required value="100000" />
+          </div>
+          <div class="form-col">
+            <label>Fallback Emoji (if no image)</label>
+            <input type="text" id="newTeamLogo" placeholder="🦁" />
+          </div>
+        </div>
+
+        <div class="form-file-box">
+          <label>Upload Team Logo Image (Saved to Teams LogoURL)</label>
+          <div class="file-preview-wrap">
+            <input type="file" id="newTeamLogoFile" accept="image/*" onchange="previewTeamLogoImage(this)" />
+            <img id="newTeamLogoPreview" class="photo-preview hidden" alt="Team Logo Preview" />
           </div>
         </div>
 
@@ -647,6 +811,59 @@
         <div class="modal-footer">
           <button type="button" class="btn-cancel" onclick="closeModal('modalAddTeam')">Cancel</button>
           <button type="submit" id="btnSaveTeam" class="btn-submit">Save Team</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT EXISTING TEAM (ADD / UPDATE LOGO & DETAILS) -->
+  <div id="modalEditTeam" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>✏️ Edit Team & Upload Logo</h3>
+        <button class="close-x" onclick="closeModal('modalEditTeam')">&times;</button>
+      </div>
+      <form id="formEditTeam" onsubmit="submitEditTeam(event)">
+        <input type="hidden" id="editOriginalTeamID" />
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Team ID *</label>
+            <input type="text" id="editTeamID" required />
+          </div>
+          <div class="form-col">
+            <label>Team Name *</label>
+            <input type="text" id="editTeamName" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Owner / Captain Name *</label>
+          <input type="text" id="editTeamOwner" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-col">
+            <label>Total Purse (₹) *</label>
+            <input type="number" id="editTeamPurse" required />
+          </div>
+          <div class="form-col">
+            <label>Emoji / Current Logo URL</label>
+            <input type="text" id="editTeamLogo" placeholder="🏏 or https://..." />
+          </div>
+        </div>
+
+        <div class="form-file-box">
+          <label>Upload New Team Logo Image (Auto-saved to Drive)</label>
+          <div class="file-preview-wrap">
+            <input type="file" id="editTeamLogoFile" accept="image/*" onchange="previewEditTeamLogoImage(this)" />
+            <img id="editTeamLogoPreview" class="photo-preview hidden" alt="Team Logo Preview" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeModal('modalEditTeam')">Cancel</button>
+          <button type="submit" id="btnUpdateTeam" class="btn-submit">Update Team</button>
         </div>
       </form>
     </div>
