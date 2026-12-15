@@ -168,102 +168,107 @@
 
       <!-- VIEW B: ACTIVE AUCTION STAGE (SHOWN ONCE A BUCKET BOX IS CLICKED) -->
       <div id="arenaStageContainer" class="hidden">
-        <!-- Top Active Bucket Header Bar with Back Button -->
-        <div class="bucket-control-bar">
-          <div class="bucket-select-wrap">
-            <button type="button" class="btn-back-buckets" onclick="showArenaBucketsGrid()">← All Buckets</button>
-            <h3 id="activeBucketTitle" class="active-bucket-heading">Bucket Name</h3>
-          </div>
-          <div class="bucket-stats-pills">
-            <span id="bucketPendingBadge" class="b-pill blue">Pending: 0</span>
-            <span id="bucketSoldBadge" class="b-pill green">Sold: 0</span>
-            <span id="bucketUnsoldBadge" class="b-pill orange">Unsold: 0</span>
-          </div>
-        </div>
-
-        <div id="hammerResultBanner" class="hammer-banner hidden"></div>
-
-        <div id="arenaDeckCard" class="arena-deck">
-          <div class="arena-left">
-            <div class="photo-box">
-              <span id="stageBadge" class="card-status-badge">PENDING</span>
-              <img id="stagePhoto" src="https://placehold.co/400x500/0a1128/38bdf8?text=Player+Photo" alt="Player Photo" />
-            </div>
-            <div class="player-meta-row">
-              <p id="stagePlayerID" class="player-id-text">ID: --</p>
-              <span id="stageCategory" class="player-category-text">Category: --</span>
-            </div>
+          <!-- Top Active Bucket Header Bar with Back & Prev/Next Player Controls -->
+          <div class="bucket-control-bar">
+              <div class="bucket-select-wrap" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <button type="button" class="btn-back-buckets" onclick="showArenaBucketsGrid()">← All Buckets</button>
+                  <h3 id="activeBucketTitle" class="active-bucket-heading">Bucket Name</h3>
+                  <div class="stage-nav-controls" style="display:inline-flex;align-items:center;gap:6px;margin-left:6px;">
+                      <button type="button" id="btnPrevArenaPlayer" class="btn-back-buckets" onclick="navigateArenaPlayer(-1)" title="Previous Player in Queue">◀ Prev</button>
+                      <span id="arenaQueuePosition" style="font-size:0.84rem;font-weight:700;color:#38bdf8;padding:0 6px;">0 / 0</span>
+                      <button type="button" id="btnNextArenaPlayer" class="btn-back-buckets" onclick="navigateArenaPlayer(1)" title="Next Player in Queue">Next ▶</button>
+                  </div>
+              </div>
+              <div class="bucket-stats-pills">
+                  <span id="bucketPendingBadge" class="b-pill blue">Pending: 0</span>
+                  <span id="bucketSoldBadge" class="b-pill green">Sold: 0</span>
+                  <span id="bucketUnsoldBadge" class="b-pill orange">Unsold: 0</span>
+              </div>
           </div>
 
-          <div class="arena-right">
-            <div class="player-headline">
-              <div>
-                <h2 id="stageName">Select a Player to Auction</h2>
-                <span id="stageRoleBadge" class="pill-role">Bucket</span>
-              </div>
-              <div class="price-stack">
-                <span class="label-muted">Base Price</span>
-                <p id="stageBasePrice" class="accent-price">₹1,000</p>
-              </div>
-            </div>
+          <div id="hammerResultBanner" class="hammer-banner hidden"></div>
 
-            <div class="details-grid">
-              <div class="detail-tile tile-blue">
-                <span class="tile-label">📱 Mobile</span>
-                <span id="stageMobile" class="tile-value">--</span>
-              </div>
-              <div class="detail-tile tile-pink">
-                <span class="tile-label">🎂 Age</span>
-                <span id="stageAge" class="tile-value">--</span>
-              </div>
-              <div class="detail-tile tile-purple">
-                <span class="tile-label">📍 Area / Locality</span>
-                <span id="stageArea" class="tile-value">--</span>
-              </div>
-              <div class="detail-tile tile-cyan">
-                <span class="tile-label">🏏 Batting Style</span>
-                <span id="stageBatting" class="tile-value">--</span>
-              </div>
-              <div class="detail-tile tile-orange">
-                <span class="tile-label">🎯 Bowling Style</span>
-                <span id="stageBowling" class="tile-value">--</span>
-              </div>
-            </div>
-
-            <div class="hammer-box">
-              <div class="hammer-inputs">
-                <div class="input-group">
-                  <label>Purchased By Team</label>
-                  <select id="stageTeamSelect" onchange="updateSelectedTeamInfo()">
-                    <option value="">-- Choose Purchasing Team --</option>
-                  </select>
-                  <span id="stageOwnerLabel" class="field-hint">Owner: --</span>
-                </div>
-                <div class="input-group">
-                  <label>Final Sold Price (₹)</label>
-                  <input type="number" id="stageSoldPrice" placeholder="Hammer amount" />
-                </div>
+          <div id="arenaDeckCard" class="arena-deck">
+              <div class="arena-left">
+                  <div class="photo-box">
+                      <span id="stageBadge" class="card-status-badge">PENDING</span>
+                      <img id="stagePhoto" src="https://placehold.co/400x500/0a1128/38bdf8?text=Player+Photo" alt="Player Photo" />
+                  </div>
+                  <div class="player-meta-row">
+                      <p id="stagePlayerID" class="player-id-text">ID: --</p>
+                      <span id="stageCategory" class="player-category-text">Category: --</span>
+                  </div>
               </div>
 
-              <div class="hammer-btns">
-                <button id="btnMarkUnsold" class="btn-unsold" onclick="recordAuction('UNSOLD')">🚫 Mark UNSOLD</button>
-                <button id="btnMarkSold" class="btn-sold" onclick="recordAuction('SOLD')">🔨 SOLD</button>
+              <div class="arena-right">
+                  <div class="player-headline">
+                      <div>
+                          <h2 id="stageName">Select a Player to Auction</h2>
+                          <span id="stageRoleBadge" class="pill-role">Bucket</span>
+                      </div>
+                      <div class="price-stack">
+                          <span class="label-muted">Base Price</span>
+                          <p id="stageBasePrice" class="accent-price">₹1,000</p>
+                      </div>
+                  </div>
+
+                  <div class="details-grid">
+                      <div class="detail-tile tile-blue">
+                          <span class="tile-label">📱 Mobile</span>
+                          <span id="stageMobile" class="tile-value">--</span>
+                      </div>
+                      <div class="detail-tile tile-pink">
+                          <span class="tile-label">🎂 Age</span>
+                          <span id="stageAge" class="tile-value">--</span>
+                      </div>
+                      <div class="detail-tile tile-purple">
+                          <span class="tile-label">📍 Area / Locality</span>
+                          <span id="stageArea" class="tile-value">--</span>
+                      </div>
+                      <div class="detail-tile tile-cyan">
+                          <span class="tile-label">🏏 Batting Style</span>
+                          <span id="stageBatting" class="tile-value">--</span>
+                      </div>
+                      <div class="detail-tile tile-orange">
+                          <span class="tile-label">🎯 Bowling Style</span>
+                          <span id="stageBowling" class="tile-value">--</span>
+                      </div>
+                  </div>
+
+                  <div class="hammer-box">
+                      <div class="hammer-inputs">
+                          <div class="input-group">
+                              <label>Purchased By Team</label>
+                              <select id="stageTeamSelect" onchange="updateSelectedTeamInfo()">
+                                  <option value="">-- Choose Purchasing Team --</option>
+                              </select>
+                              <span id="stageOwnerLabel" class="field-hint">Owner: --</span>
+                          </div>
+                          <div class="input-group">
+                              <label>Final Sold Price (₹)</label>
+                              <input type="number" id="stageSoldPrice" placeholder="Hammer amount" />
+                          </div>
+                      </div>
+
+                      <div class="hammer-btns">
+                          <button id="btnMarkUnsold" class="btn-unsold" onclick="recordAuction('UNSOLD')">🚫 Mark UNSOLD</button>
+                          <button id="btnMarkSold" class="btn-sold" onclick="recordAuction('SOLD')">🔨 SOLD</button>
+                      </div>
+                  </div>
               </div>
-            </div>
           </div>
-        </div>
 
-        <!-- BUCKET-SPECIFIC PLAYER QUEUE -->
-        <div class="queue-section">
-          <div class="queue-header">
-            <h3 id="arenaQueueTitle">Players in Selected Bucket</h3>
-            <div class="queue-filter-btns">
-              <button class="btn-small-blue" onclick="setArenaQueueFilter('PENDING')">⏳ Pending</button>
-              <button class="btn-small-orange" onclick="setArenaQueueFilter('UNSOLD')">🔁 Re-Auction Unsold</button>
-            </div>
+          <!-- BUCKET-SPECIFIC PLAYER QUEUE -->
+          <div class="queue-section">
+              <div class="queue-header">
+                  <h3 id="arenaQueueTitle">Players in Selected Bucket</h3>
+                  <div class="queue-filter-btns">
+                      <button class="btn-small-blue" onclick="setArenaQueueFilter('PENDING')">⏳ Pending</button>
+                      <button class="btn-small-orange" onclick="setArenaQueueFilter('UNSOLD')">🔁 Re-Auction Unsold</button>
+                  </div>
+              </div>
+              <div id="arenaQueueList" class="horizontal-scroll-row"></div>
           </div>
-          <div id="arenaQueueList" class="horizontal-scroll-row"></div>
-        </div>
       </div>
     </section>
 

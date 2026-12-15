@@ -1765,3 +1765,46 @@ function exportToPDF() {
 document.addEventListener('DOMContentLoaded', () => {
   fetchInitialData();
 });
+
+
+// Safe wrapper at the bottom of app.js — leaves all existing functions untouched
+function navigateArenaPlayer(step) {
+    if (!state.activeBucket) return;
+    const list = state.players.filter(
+        p => p.Role.toLowerCase() === state.activeBucket.toLowerCase() && p.Status === state.arenaQueueStatus
+    );
+    if (list.length === 0) return;
+
+    let currentIdx = state.activePlayer
+        ? list.findIndex(p => p.PlayerID.toString() === state.activePlayer.PlayerID.toString())
+        : -1;
+    if (currentIdx === -1) currentIdx = 0;
+
+    const targetIdx = (currentIdx + step + list.length) % list.length;
+    loadPlayerToStage(list[targetIdx].PlayerID);
+}
+
+// Automatically syncs the "1 / 4" counter whenever renderArenaBucketQueue runs
+const _origRenderArenaBucketQueue = renderArenaBucketQueue;
+renderArenaBucketQueue = function () {
+    _origRenderArenaBucketQueue();
+    const list = state.players.filter(
+        p => p.Role.toLowerCase() === state.activeBucket.toLowerCase() && p.Status === state.arenaQueueStatus
+    );
+    const posEl = document.getElementById('arenaQueuePosition');
+    const prevBtn = document.getElementById('btnPrevArenaPlayer');
+    const nextBtn = document.getElementById('btnNextArenaPlayer');
+
+    if (list.length === 0) {
+        if (posEl) posEl.innerText = '0 / 0';
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
+    } else {
+        const idx = state.activePlayer
+            ? list.findIndex(p => p.PlayerID.toString() === state.activePlayer.PlayerID.toString())
+            : -1;
+        if (posEl) posEl.innerText = `${idx >= 0 ? idx + 1 : 1} / ${list.length}`;
+        if (prevBtn) prevBtn.disabled = list.length <= 1;
+        if (nextBtn) nextBtn.disabled = list.length <= 1;
+    }
+};
