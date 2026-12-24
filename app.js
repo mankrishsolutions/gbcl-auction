@@ -190,27 +190,29 @@ async function fetchInitialData() {
     }
   }
 
-  state.players = rawPlayers.map(p => {
-    // Map Role column strictly as the Player's Bucket
-    const bucketRole = (p.Role || '').toString().trim() || 'Batsman';
-    const playerCategory = (p.Category || 'Regular').toString().trim();
-    return {
-      ...p,
-      PlayerID: p.PlayerID || '',
-      PlayerName: p.PlayerName || '',
-      Mobile: p.Mobile || '',
-      BasePrice: Number(p.BasePrice || 0),
-      SoldPrice: Number(p.SoldPrice || 0),
-      Status: (p.Status || 'PENDING').toString().toUpperCase().trim(),
-      Age: p.Age || '',
-      Area: p.Area || '',
-      Role: bucketRole,
-      Category: playerCategory,
-      BattingStyle: p.BattingStyle || 'Right Hand',
-      BowlingStyle: p.BowlingStyle || 'None',
-      PhotoURL: p.PhotoURL && p.PhotoURL !== '-' ? p.PhotoURL : ''
-    };
-  });
+    state.players = rawPlayers.map(p => {
+        // Map Role column strictly as the Player's Bucket
+        const bucketRole = (p.Role || '').toString().trim() || 'Batsman';
+        const playerCategory = (p.Category || 'Regular').toString().trim();
+        const rawPayShot = (p.PaymentScreenshot || p['Payment Screenshot'] || '').toString().trim();
+        return {
+            ...p,
+            PlayerID: p.PlayerID || '',
+            PlayerName: p.PlayerName || '',
+            Mobile: p.Mobile || '',
+            BasePrice: Number(p.BasePrice || 0),
+            SoldPrice: Number(p.SoldPrice || 0),
+            Status: (p.Status || 'PENDING').toString().toUpperCase().trim(),
+            Age: p.Age || '',
+            Area: p.Area || '',
+            Role: bucketRole,
+            Category: playerCategory,
+            BattingStyle: p.BattingStyle || 'Right Hand',
+            BowlingStyle: p.BowlingStyle || 'None',
+            PhotoURL: p.PhotoURL && p.PhotoURL !== '-' ? p.PhotoURL : '',
+            PaymentScreenshot: rawPayShot && rawPayShot !== '-' ? rawPayShot : ''
+        };
+    });
 
   state.teams = rawTeams.map(t => ({
     ...t,
@@ -627,31 +629,36 @@ async function recordAuction(status) {
 
 // 11. RENDER PLAYER CARDS GRIDS (FILTERED BY BUCKET)
 function renderPlayerCardsGrid(type) {
-  const targetGrid = document.getElementById(`${type}Grid`);
-  const totalBadge = document.getElementById(`${type}TotalCount`);
-  const bucketFilterEl = document.getElementById(`${type}BucketFilter`);
-  if (!targetGrid) return;
+    const targetGrid = document.getElementById(`${type}Grid`);
+    const totalBadge = document.getElementById(`${type}TotalCount`);
+    const bucketFilterEl = document.getElementById(`${type}BucketFilter`);
+    if (!targetGrid) return;
 
-  const selectedBucket = bucketFilterEl ? bucketFilterEl.value : 'ALL';
+    const selectedBucket = bucketFilterEl ? bucketFilterEl.value : 'ALL';
 
-  let list = [];
-  if (type === 'sold') list = state.players.filter(p => p.Status === 'SOLD');
-  else if (type === 'unsold') list = state.players.filter(p => p.Status === 'UNSOLD');
-  else if (type === 'upcoming') list = state.players.filter(p => p.Status === 'PENDING');
+    let list = [];
+    if (type === 'sold') list = state.players.filter(p => p.Status === 'SOLD');
+    else if (type === 'unsold') list = state.players.filter(p => p.Status === 'UNSOLD');
+    else if (type === 'upcoming') list = state.players.filter(p => p.Status === 'PENDING');
 
-  if (selectedBucket && selectedBucket !== 'ALL') {
-    list = list.filter(p => p.Role.toLowerCase() === selectedBucket.toLowerCase());
-  }
+    if (selectedBucket && selectedBucket !== 'ALL') {
+        list = list.filter(p => p.Role.toLowerCase() === selectedBucket.toLowerCase());
+    }
 
-  if (totalBadge) totalBadge.innerText = `Total : ${list.length}`;
-  targetGrid.innerHTML = '';
+    if (totalBadge) totalBadge.innerText = `Total : ${list.length}`;
+    targetGrid.innerHTML = '';
 
-  list.forEach((p, idx) => {
-    const team = state.teams.find(t => t.TeamID.toString() === p.SoldTeamID.toString());
-    const card = document.createElement('div');
-    card.className = `player-mini-card ${type === 'sold' ? 'card-sold' : type === 'unsold' ? 'card-unsold' : ''}`;
-    card.style.animationDelay = `${Math.min(idx * 0.04, 0.4)}s`;
-    card.innerHTML = `
+    list.forEach((p, idx) => {
+        const team = state.teams.find(t => t.TeamID.toString() === p.SoldTeamID.toString());
+        const card = document.createElement('div');
+        card.className = `player-mini-card ${type === 'sold' ? 'card-sold' : type === 'unsold' ? 'card-unsold' : ''}`;
+        card.style.animationDelay = `${Math.min(idx * 0.04, 0.4)}s`;
+
+        const receiptBtn = p.PaymentScreenshot
+            ? `<a href="${p.PaymentScreenshot}" target="_blank" rel="noopener noreferrer" class="btn-card-edit" style="text-decoration:none;" onclick="event.stopPropagation();" title="View Payment Screenshot">🧾 Receipt</a>`
+            : '';
+
+        card.innerHTML = `
       <span class="badge-number">#${p.PlayerID}</span>
       <img src="${p.PhotoURL || `https://placehold.co/100x100/0a1128/38bdf8?text=${encodeURIComponent(p.PlayerName)}`}" class="card-avatar" alt="${p.PlayerName}" />
       <div class="card-info">
@@ -665,36 +672,28 @@ function renderPlayerCardsGrid(type) {
           <span class="card-team-name">${team ? renderLogoHTML(team.LogoURL, 16) + ' ' + team.TeamName : 'Available'}</span>
         </div>
         <div class="card-actions-bar">
+          ${receiptBtn}
           <button type="button" class="btn-card-edit" onclick="event.stopPropagation(); openEditPlayerModal('${p.PlayerID}')">✏️ Edit</button>
           <button type="button" class="btn-card-del" onclick="event.stopPropagation(); deletePlayerRecord('${p.PlayerID}')">🗑️ Delete</button>
         </div>
       </div>
     `;
-    card.onclick = () => {
-      if (p.Status === 'SOLD') {
-        showToast(`${p.PlayerName} is already SOLD!`, 'info');
-        return;
-      }
-      // Switch Arena bucket and set queue mode to PENDING or UNSOLD (Re-Auction)
-      const arenaSel = document.getElementById('arenaBucketSelect');
-      if (arenaSel) {
-        arenaSel.value = p.Role;
-        state.activeBucket = p.Role;
-		startBucketAuction(p.Role, false);
-        state.arenaQueueStatus = p.Status === 'UNSOLD' ? 'UNSOLD' : 'PENDING';
-        renderArenaBucketQueue();
-        loadPlayerToStage(p.PlayerID);
-        navigateTab('arena');
-        document.getElementById('arenaSelectBucketPrompt')?.classList.add('hidden');
-        document.getElementById('arenaStageContainer')?.classList.remove('hidden');
-        const bucketPlayers = state.players.filter(x => x.Role.toLowerCase() === p.Role.toLowerCase());
-        updateBucketStatsBadges(bucketPlayers);
-      }
-      loadPlayerToStage(p.PlayerID);
-      navigateTab('arena');
-    };
-    targetGrid.appendChild(card);
-  });
+
+        card.onclick = () => {
+            if (p.Status === 'SOLD') {
+                showToast(`${p.PlayerName} is already SOLD!`, 'info');
+                return;
+            }
+            // Open Arena directly on this player's bucket & queue status
+            state.activeBucket = p.Role;
+            state.arenaQueueStatus = p.Status === 'UNSOLD' ? 'UNSOLD' : 'PENDING';
+            navigateTab('arena');
+            startBucketAuction(p.Role, true);
+            loadPlayerToStage(p.PlayerID);
+        };
+
+        targetGrid.appendChild(card);
+    });
 }
 
 function filterPlayerGrid(type) {
