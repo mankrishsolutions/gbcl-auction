@@ -178,6 +178,9 @@
                       <span id="arenaQueuePosition" style="font-size:0.84rem;font-weight:700;color:#38bdf8;padding:0 6px;">0 / 0</span>
                       <button type="button" id="btnNextArenaPlayer" class="btn-back-buckets" onclick="navigateArenaPlayer(1)" title="Next Player in Queue">Next ▶</button>
                   </div>
+                  <button type="button" id="btnUndoAuction" class="btn-back-buckets hidden" onclick="undoLastAuctionAction()" style="border-color:#f59e0b;color:#f59e0b;" title="Revert last SOLD/UNSOLD click">
+                      ↩ Undo Last
+                  </button>
               </div>
               <div class="bucket-stats-pills">
                   <span id="bucketPendingBadge" class="b-pill blue">Pending: 0</span>
@@ -371,39 +374,49 @@
       </div>
 
       <div class="reports-deck">
-        <!-- BUCKET-SPECIFIC 3-PER-ROW PDF CATALOG -->
-        <div class="report-box">
-          <div class="report-icon">📇</div>
-          <h4>Bucket-Wise Player Catalog PDF (3-Per-Row Cards)</h4>
-          <p>Select a specific bucket (or All Buckets) to export a printable 3-per-row photo catalog including Mobile Number & Age.</p>
-          <div class="export-bucket-controls">
-            <select id="exportCatalogBucketSelect" class="bucket-filter-select full-w">
-              <option value="ALL">All Buckets Combined</option>
-            </select>
-            <button id="btnExportCatalogPDF" class="btn-export-catalog" onclick="exportPlayerCatalogPDF()">Download Selected Bucket PDF</button>
+          <!-- BUCKET-SPECIFIC 3-PER-ROW PDF CATALOG -->
+          <div class="report-box">
+              <div class="report-icon">📇</div>
+              <h4>Bucket-Wise Player Catalog PDF (3-Per-Row Cards)</h4>
+              <p>Select a specific bucket (or All Buckets) to export a printable 3-per-row photo catalog including Mobile Number & Age.</p>
+              <div class="export-bucket-controls">
+                  <select id="exportCatalogBucketSelect" class="bucket-filter-select full-w">
+                      <option value="ALL">All Buckets Combined</option>
+                  </select>
+                  <button id="btnExportCatalogPDF" class="btn-export-catalog" onclick="exportPlayerCatalogPDF()">Download Selected Bucket PDF</button>
+              </div>
           </div>
-        </div>
 
-        <div class="report-box">
-          <div class="report-icon">🏆</div>
-          <h4>Team Squads & Balances PDF</h4>
-          <p>Export all franchises with their owners, purse breakdown, and full list of acquired players.</p>
-          <button class="btn-export-teams" onclick="exportTeamsPDF()">Download Teams Squads PDF</button>
-        </div>
+          <div class="report-box">
+              <div class="report-icon">🏆</div>
+              <h4>Team Squads & Balances PDF</h4>
+              <p>Export all franchises with their owners, purse breakdown, and full list of acquired players.</p>
+              <button class="btn-export-teams" onclick="exportTeamsPDF()">Download Teams Squads PDF</button>
+          </div>
 
-        <div class="report-box">
-          <div class="report-icon">📗</div>
-          <h4>Master Auction Excel (.XLSX)</h4>
-          <p>Complete spreadsheet export with all player details, buckets, status, winning teams, and final hammer prices.</p>
-          <button class="btn-export-excel" onclick="exportToExcel()">Download Master Excel</button>
-        </div>
+          <div class="report-box">
+              <div class="report-icon">👕</div>
+              <h4>Jersey Printing Order (T-Shirt Size &amp; Name)</h4>
+              <p>Export a team-wise list of T-Shirt Names, Numbers, Sizes, and a total size count summary for your jersey printer.</p>
+              <div class="export-bucket-controls">
+                  <button class="btn-export-excel" style="margin-bottom:8px;" onclick="exportJerseyOrderExcel()">Download Jersey Excel (.XLSX)</button>
+                  <button class="btn-export-teams" onclick="exportJerseyOrderPDF()">Download Jersey PDF</button>
+              </div>
+          </div>
 
-        <div class="report-box">
-          <div class="report-icon">📋</div>
-          <h4>Summary Ledger Table PDF</h4>
-          <p>Clean tabular PDF summary of all players, buckets, and auction results for official record keeping.</p>
-          <button class="btn-export-pdf" onclick="exportToPDF()">Download Summary Table PDF</button>
-        </div>
+          <div class="report-box">
+              <div class="report-icon">📗</div>
+              <h4>Master Auction Excel (.XLSX)</h4>
+              <p>Complete spreadsheet export with all player details, buckets, status, winning teams, and final hammer prices.</p>
+              <button class="btn-export-excel" onclick="exportToExcel()">Download Master Excel</button>
+          </div>
+
+          <div class="report-box">
+              <div class="report-icon">📋</div>
+              <h4>Summary Ledger Table PDF</h4>
+              <p>Clean tabular PDF summary of all players, buckets, and auction results for official record keeping.</p>
+              <button class="btn-export-pdf" onclick="exportToPDF()">Download Summary Table PDF</button>
+          </div>
       </div>
 
       <!-- Bucket-Wise Player Count Breakdown Table -->
@@ -875,7 +888,7 @@
   </div>
 
   <!-- Main Application Logic Script -->
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=9"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

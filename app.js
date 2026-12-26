@@ -29,6 +29,111 @@ let state = {
   activePlayer: null
 };
 
+let lastAuctionAction = null;
+
+// 0. BUILT-IN STAGE SOUND EFFECTS (NO MP3 FILES NEEDED)
+let _auctionAudioCtx = null;
+
+// 0. STAGE SOUND EFFECTS (CUSTOM MP3s WITH AUTO-FALLBACK)
+const AUCTION_SFX = {
+    SOLD: './sold.mp3',
+    UNSOLD: './unsold.mp3'
+};
+
+let _auctionAudioCtx = null;
+
+function playAuctionSound(type) {
+    const filePath = AUCTION_SFX[type];
+    if (filePath) {
+        const audio = new Audio(filePath);
+        audio.volume = 1.0;
+        audio.currentTime = 0;
+        audio.play().catch(() => {
+            // Fallback to built-in synth if MP3 is missing or blocked
+            playFallbackSynthSound(type);
+        });
+        return;
+    }
+    playFallbackSynthSound(type);
+}
+
+function playFallbackSynthSound(type) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!_auctionAudioCtx) _auctionAudioCtx = new AudioCtx();
+        if (_auctionAudioCtx.state === 'suspended') _auctionAudioCtx.resume();
+
+        const ctx = _auctionAudioCtx;
+        const now = ctx.currentTime;
+
+        if (type === 'SOLD') {
+            // Double Gavel Slam
+            [0, 0.22].forEach((offset) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160, now + offset);
+                osc.frequency.exponentialRampToValueAtTime(42, now + offset + 0.14);
+                gain.gain.setValueAtTime(0.95, now + offset);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + offset + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.2);
+            });
+
+            // Short synthesized applause burst + victory chord
+            const bufferSize = ctx.sampleRate * 0.65;
+            const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+            const noise = ctx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = 1100;
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.01, now + 0.35);
+            nGain.gain.linearRampToValueAtTime(0.35, now + 0.45);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(ctx.destination);
+            noise.start(now + 0.35);
+
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                const start = now + 0.36 + i * 0.06;
+                osc.frequency.setValueAtTime(freq, start);
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.linearRampToValueAtTime(0.28, start + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.75);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(start);
+                osc.stop(start + 0.8);
+            });
+        } else if (type === 'UNSOLD') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.linearRampToValueAtTime(110, now + 0.48);
+            gain.gain.setValueAtTime(0.35, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.52);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.55);
+        }
+    } catch (err) {
+        console.warn('Audio playback skipped:', err);
+    }
+}
+
 // 1. CELEBRATION HAMMER ANIMATION OVERLAY (SOLD / UNSOLD)
 function triggerHammerAnimation(status, playerName, teamName, price) {
   const overlay = document.getElementById('hammerOverlay');
@@ -39,6 +144,7 @@ function triggerHammerAnimation(status, playerName, teamName, price) {
   const subText = document.getElementById('hammerSubText');
   const arenaDeck = document.getElementById('arenaDeckCard');
 
+  playAuctionSound(status);
   if (!overlay || !card) return;
 
   if (status === 'SOLD') {
@@ -210,7 +316,10 @@ async function fetchInitialData() {
             BattingStyle: p.BattingStyle || 'Right Hand',
             BowlingStyle: p.BowlingStyle || 'None',
             PhotoURL: p.PhotoURL && p.PhotoURL !== '-' ? p.PhotoURL : '',
-            PaymentScreenshot: rawPayShot && rawPayShot !== '-' ? rawPayShot : ''
+            PaymentScreenshot: rawPayShot && rawPayShot !== '-' ? rawPayShot : '',
+            TShirtName: (p.TShirtName || p['T-Shirt Name'] || '').toString().trim(),
+            TShirtSize: (p.TShirtSize || p['T-Shirt Size'] || '').toString().trim().toUpperCase(),
+            TShirtNumber: (p.TShirtNumber || p['T-Shirt Number'] || '').toString().trim()
         };
     });
 
@@ -559,6 +668,19 @@ async function recordAuction(status) {
   else btnUnsold.innerText = '⏳ Marking Unsold...';
   setSyncStatus('syncing', 'Saving...');
 
+    // Save snapshot for Undo
+    lastAuctionAction = {
+        playerID: p.PlayerID,
+        playerName: p.PlayerName,
+        role: p.Role,
+        prevStatus: p.Status,
+        prevTeamID: p.SoldTeamID || '',
+        prevSoldPrice: Number(p.SoldPrice || 0),
+        prevQueueStatus: state.arenaQueueStatus
+    };
+    const undoBtn = document.getElementById('btnUndoAuction');
+    if (undoBtn) undoBtn.classList.remove('hidden');
+
   p.Status = status;
   p.SoldTeamID = status === 'SOLD' ? teamId : '';
   p.SoldPrice = status === 'SOLD' ? soldPrice : 0;
@@ -771,7 +893,7 @@ function openTeamSquadPopup(teamId) {
         <span class="lbl">BALANCE</span>
       </div>
       <div class="metric-item">
-        <span class="val">${squad.length}/15</span>
+        <span class="val">${squad.length}/13</span>
         <span class="lbl">PLAYERS</span>
       </div>
     `;
@@ -896,29 +1018,38 @@ function openPursesModal() {
 }
 
 function renderPursesPopupContent() {
-  const container = document.getElementById('pursesPopupList');
-  if (!container) return;
-  container.innerHTML = '';
+    const container = document.getElementById('pursesPopupList');
+    if (!container) return;
+    container.innerHTML = '';
 
-  if (state.teams.length === 0) {
-    container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No teams added yet.</p>';
-    return;
-  }
+    if (state.teams.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No teams added yet.</p>';
+        return;
+    }
 
-  // Enforce grid layout directly on the container
-  container.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;max-height:65vh;overflow-y:auto;padding:4px 2px;';
+    // Config: adjust if your squad limit or minimum base price changes
+    const MAX_SQUAD_SIZE = 13;
+    const MIN_BASE_PRICE = 1000;
 
-  state.teams.forEach(t => {
-    const bought = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
-    const spent = bought.reduce((sum, p) => sum + Number(p.SoldPrice || 0), 0);
-    const rem = t.TotalPurse - spent;
-    const remPct = t.TotalPurse > 0 ? Math.max(0, Math.min(100, Math.round((rem / t.TotalPurse) * 100))) : 0;
+    // Enforce grid layout directly on the container
+    container.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;max-height:65vh;overflow-y:auto;padding:4px 2px;';
 
-    const card = document.createElement('div');
-    card.className = 'purse-popup-card';
-    card.style.cssText = 'background:rgba(19,34,74,0.95);border:1px solid rgba(56,189,248,0.35);border-top:3px solid #10b981;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+    state.teams.forEach(t => {
+        const bought = state.players.filter(p => p.SoldTeamID.toString() === t.TeamID.toString());
+        const spent = bought.reduce((sum, p) => sum + Number(p.SoldPrice || 0), 0);
+        const rem = t.TotalPurse - spent;
+        const remPct = t.TotalPurse > 0 ? Math.max(0, Math.min(100, Math.round((rem / t.TotalPurse) * 100))) : 0;
 
-    card.innerHTML = `
+        // Calculate remaining slots needed & Max Safe Bid
+        const slotsLeft = Math.max(0, MAX_SQUAD_SIZE - bought.length);
+        const reserveForOthers = slotsLeft > 1 ? (slotsLeft - 1) * MIN_BASE_PRICE : 0;
+        const maxSafeBid = slotsLeft > 0 ? Math.max(0, rem - reserveForOthers) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'purse-popup-card';
+        card.style.cssText = 'background:rgba(19,34,74,0.95);border:1px solid rgba(56,189,248,0.35);border-top:3px solid #10b981;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+
+        card.innerHTML = `
       <div style="font-size:0.86rem;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${t.TeamName}">
         ${renderLogoHTML(t.LogoURL, 22)}
         <span>${t.TeamName}</span>
@@ -926,7 +1057,7 @@ function renderPursesPopupContent() {
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
         <div style="background:#060b19;border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:5px 2px;text-align:center;">
           <span style="display:block;font-size:0.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;">Plyrs</span>
-          <span style="display:block;font-size:0.74rem;font-weight:900;color:#38bdf8;margin-top:2px;">${bought.length}</span>
+          <span style="display:block;font-size:0.74rem;font-weight:900;color:#38bdf8;margin-top:2px;">${bought.length}/${MAX_SQUAD_SIZE}</span>
         </div>
         <div style="background:#060b19;border:1px solid rgba(56,189,248,0.25);border-radius:7px;padding:5px 2px;text-align:center;">
           <span style="display:block;font-size:0.55rem;color:#94a3b8;text-transform:uppercase;font-weight:700;">Used</span>
@@ -937,12 +1068,22 @@ function renderPursesPopupContent() {
           <span style="display:block;font-size:0.74rem;font-weight:900;color:#10b981;margin-top:2px;">₹${(rem / 1000).toFixed(1)}k</span>
         </div>
       </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+        <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:7px;padding:5px 4px;text-align:center;">
+          <span style="display:block;font-size:0.55rem;color:#fbbf24;text-transform:uppercase;font-weight:700;">Slots Needed</span>
+          <span style="display:block;font-size:0.76rem;font-weight:900;color:#fde68a;margin-top:1px;">${slotsLeft}</span>
+        </div>
+        <div style="background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:7px;padding:5px 4px;text-align:center;">
+          <span style="display:block;font-size:0.55rem;color:#38bdf8;text-transform:uppercase;font-weight:700;">Max Safe Bid</span>
+          <span style="display:block;font-size:0.76rem;font-weight:900;color:#e0f2fe;margin-top:1px;">₹${maxSafeBid.toLocaleString()}</span>
+        </div>
+      </div>
       <div style="width:100%;height:5px;background:rgba(148,163,184,0.2);border-radius:5px;overflow:hidden;">
         <div style="height:100%;width:${remPct}%;background:linear-gradient(90deg,#10b981,#38bdf8);border-radius:5px;"></div>
       </div>
     `;
-    container.appendChild(card);
-  });
+        container.appendChild(card);
+    });
 }
 
 // Helper to render either an image URL or emoji for Team Logo
@@ -1718,27 +1859,32 @@ async function exportTeamsPDF() {
 }
 
 function exportToExcel() {
-  const rows = state.players.map(p => {
-    const team = state.teams.find(t => t.TeamID.toString() === p.SoldTeamID.toString());
-    return {
-      'Player ID': p.PlayerID,
-      'Name': p.PlayerName,
-      'Bucket (Role)': p.Role,
-      'Category': p.Category,
-      'Mobile': p.Mobile,
-      'Age': p.Age,
-      'Area': p.Area,
-      'Base Price': p.BasePrice,
-      'Status': p.Status,
-      'Team': team ? team.TeamName : 'None',
-      'Sold Price': p.SoldPrice
-    };
-  });
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Roster');
-  XLSX.writeFile(wb, 'GBCL_Auction_Summary.xlsx');
-  showToast('Master Excel file downloaded!', 'info');
+    const rows = state.players.map(p => {
+        const team = state.teams.find(t => t.TeamID.toString() === p.SoldTeamID.toString());
+        const soldPrice = Number(p.SoldPrice || 0);
+        const refund5Pct = p.Status === 'SOLD' ? Math.round(soldPrice * 0.05) : 0;
+
+        return {
+            'Player ID': p.PlayerID,
+            'Name': p.PlayerName,
+            'Bucket (Role)': p.Role,
+            'Category': p.Category,
+            'Mobile': p.Mobile,
+            'Age': p.Age,
+            'Area': p.Area,
+            'Base Price': p.BasePrice,
+            'Status': p.Status,
+            'Team': team ? team.TeamName : 'None',
+            'Sold Price': soldPrice,
+            '5% Refund (₹)': refund5Pct
+        };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Roster');
+    XLSX.writeFile(wb, 'GBCL_Auction_Summary.xlsx');
+    showToast('Master Excel file downloaded with 5% Refund!', 'info');
 }
 
 function exportToPDF() {
@@ -1764,7 +1910,6 @@ function exportToPDF() {
 document.addEventListener('DOMContentLoaded', () => {
   fetchInitialData();
 });
-
 
 // Safe wrapper at the bottom of app.js — leaves all existing functions untouched
 function navigateArenaPlayer(step) {
@@ -1807,3 +1952,169 @@ renderArenaBucketQueue = function () {
         if (nextBtn) nextBtn.disabled = list.length <= 1;
     }
 };
+
+// 21. JERSEY PRINTING ORDER EXPORTS (TEAM-WISE + SIZE SUMMARY)
+function buildJerseySummaryRows() {
+    const sizeCounts = {};
+    const detailRows = state.players.map(p => {
+        const team = state.teams.find(t => t.TeamID.toString() === p.SoldTeamID.toString());
+        const size = (p.TShirtSize || 'UNSPECIFIED').toUpperCase();
+        sizeCounts[size] = (sizeCounts[size] || 0) + 1;
+        return {
+            teamName: team ? team.TeamName : 'Unassigned / Pool',
+            playerID: p.PlayerID,
+            playerName: p.PlayerName,
+            tShirtName: p.TShirtName || p.PlayerName || '-',
+            tShirtNumber: p.TShirtNumber || '-',
+            tShirtSize: size,
+            mobile: p.Mobile || '-'
+        };
+    });
+
+    // Sort grouped by Team Name, then Player ID
+    detailRows.sort((a, b) => a.teamName.localeCompare(b.teamName) || Number(a.playerID) - Number(b.playerID));
+    return { detailRows, sizeCounts };
+}
+
+function exportJerseyOrderExcel() {
+    if (state.players.length === 0) {
+        showToast('No players available to export.', 'error');
+        return;
+    }
+    const { detailRows, sizeCounts } = buildJerseySummaryRows();
+
+    const sheet1Data = detailRows.map((r, i) => ({
+        'Sr': i + 1,
+        'Team': r.teamName,
+        'ID': r.playerID,
+        'Player Name': r.playerName,
+        'Print Name (Back)': r.tShirtName,
+        'Jersey No.': r.tShirtNumber,
+        'Size': r.tShirtSize,
+        'Mobile': r.mobile
+    }));
+
+    const sheet2Data = Object.keys(sizeCounts).sort().map(size => ({
+        'T-Shirt Size': size,
+        'Total Quantity': sizeCounts[size]
+    }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'Team-Wise Jerseys');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2Data), 'Size Summary');
+    XLSX.writeFile(wb, 'GBCL_2027_Jersey_Order.xlsx');
+    showToast('Jersey Printing Excel downloaded!', 'info');
+}
+
+function exportJerseyOrderPDF() {
+    if (state.players.length === 0) {
+        showToast('No players available to export.', 'error');
+        return;
+    }
+    const { detailRows, sizeCounts } = buildJerseySummaryRows();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFillColor(10, 17, 40);
+    doc.rect(0, 0, pageWidth, 20, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(13.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('GBCL 2027 - JERSEY PRINTING ORDER LIST', pageWidth / 2, 13, { align: 'center' });
+
+    const sizeSummaryText = Object.keys(sizeCounts)
+        .sort()
+        .map(s => `${s}: ${sizeCounts[s]}`)
+        .join('   |   ');
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Total Jerseys: ${detailRows.length}`, 14, 27);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Size Breakdown: ${sizeSummaryText}`, 14, 33);
+
+    doc.autoTable({
+        startY: 38,
+        margin: { left: 14, right: 14 },
+        head: [['#', 'Team', 'ID', 'Player Name', 'Name on Back', 'No.', 'Size']],
+        body: detailRows.map((r, i) => [
+            i + 1,
+            r.teamName,
+            `#${r.playerID}`,
+            r.playerName,
+            r.tShirtName,
+            r.tShirtNumber,
+            r.tShirtSize
+        ]),
+        headStyles: { fillColor: [16, 31, 66], fontSize: 8 },
+        bodyStyles: { fontSize: 8 }
+    });
+
+    doc.save('GBCL_2027_Jersey_Order.pdf');
+    showToast('Jersey Printing PDF downloaded!', 'info');
+}
+
+// 22. UNDO LAST AUCTION ACTION (REVERT ACCIDENTAL SOLD / UNSOLD)
+async function undoLastAuctionAction() {
+    if (!lastAuctionAction) {
+        showToast('No recent action to undo.', 'info');
+        return;
+    }
+
+    const snap = lastAuctionAction;
+    const p = state.players.find(x => x.PlayerID.toString() === snap.playerID.toString());
+    if (!p) return;
+
+    if (!confirm(`Revert #${snap.playerID} ${snap.playerName} back to ${snap.prevStatus}?`)) return;
+
+    // Restore local player state immediately
+    p.Status = snap.prevStatus;
+    p.SoldTeamID = snap.prevTeamID;
+    p.SoldPrice = snap.prevSoldPrice;
+
+    const undoBtn = document.getElementById('btnUndoAuction');
+    if (undoBtn) undoBtn.classList.add('hidden');
+    lastAuctionAction = null;
+
+    const msg = `↩ Undid last action: #${p.PlayerID} ${p.PlayerName} restored to ${p.Status}`;
+    logUserActivity(msg, 'info');
+    showToast(msg, 'info');
+
+    // Re-open player's bucket & queue right on that player
+    state.activeBucket = p.Role;
+    state.arenaQueueStatus = snap.prevQueueStatus || 'PENDING';
+    populateBucketDropdowns();
+    renderArenaBucketBoxes();
+    const bucketPlayers = state.players.filter(x => x.Role.toLowerCase() === state.activeBucket.toLowerCase());
+    updateBucketStatsBadges(bucketPlayers);
+    renderPurseBar();
+    renderTeamsLedgers();
+    renderPlayerCardsGrid('upcoming');
+    renderPlayerCardsGrid('sold');
+    renderPlayerCardsGrid('unsold');
+    renderReportsSummary();
+    loadPlayerToStage(p.PlayerID);
+
+    // Sync reversion back to Google Sheet
+    setSyncStatus('syncing', 'Undoing...');
+    try {
+        await apiRequest('', 'POST', {
+            action: 'recordAuctionResult',
+            payload: {
+                playerID: p.PlayerID,
+                playerName: p.PlayerName,
+                status: p.Status,
+                teamID: p.SoldTeamID,
+                teamName: '',
+                soldPrice: p.SoldPrice
+            }
+        });
+        setSyncStatus('online', 'Saved');
+    } catch (err) {
+        console.error(err);
+        setSyncStatus('error', 'Sync Failed');
+        showToast('Reverted locally, but sheet sync failed. Click refresh later.', 'error');
+    }
+}
