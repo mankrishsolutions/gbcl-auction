@@ -34,30 +34,7 @@ let lastAuctionAction = null;
 // 0. BUILT-IN STAGE SOUND EFFECTS (NO MP3 FILES NEEDED)
 let _auctionAudioCtx = null;
 
-// 0. STAGE SOUND EFFECTS (CUSTOM MP3s WITH AUTO-FALLBACK)
-const AUCTION_SFX = {
-    SOLD: './sold.mp3',
-    UNSOLD: './unsold.mp3'
-};
-
-let _auctionAudioCtx = null;
-
 function playAuctionSound(type) {
-    const filePath = AUCTION_SFX[type];
-    if (filePath) {
-        const audio = new Audio(filePath);
-        audio.volume = 1.0;
-        audio.currentTime = 0;
-        audio.play().catch(() => {
-            // Fallback to built-in synth if MP3 is missing or blocked
-            playFallbackSynthSound(type);
-        });
-        return;
-    }
-    playFallbackSynthSound(type);
-}
-
-function playFallbackSynthSound(type) {
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -68,7 +45,7 @@ function playFallbackSynthSound(type) {
         const now = ctx.currentTime;
 
         if (type === 'SOLD') {
-            // Double Gavel Slam
+            // 1. Double Gavel Slam (punchy low wood thud)
             [0, 0.22].forEach((offset) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
@@ -83,25 +60,7 @@ function playFallbackSynthSound(type) {
                 osc.stop(now + offset + 0.2);
             });
 
-            // Short synthesized applause burst + victory chord
-            const bufferSize = ctx.sampleRate * 0.65;
-            const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-            const output = noiseBuffer.getChannelData(0);
-            for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
-            const noise = ctx.createBufferSource();
-            noise.buffer = noiseBuffer;
-            const filter = ctx.createBiquadFilter();
-            filter.type = 'bandpass';
-            filter.frequency.value = 1100;
-            const nGain = ctx.createGain();
-            nGain.gain.setValueAtTime(0.01, now + 0.35);
-            nGain.gain.linearRampToValueAtTime(0.35, now + 0.45);
-            nGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
-            noise.connect(filter);
-            filter.connect(nGain);
-            nGain.connect(ctx.destination);
-            noise.start(now + 0.35);
-
+            // 2. Victory Chime / Cheer Chord (C5 - E5 - G5 - C6)
             [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
@@ -117,6 +76,7 @@ function playFallbackSynthSound(type) {
                 osc.stop(start + 0.8);
             });
         } else if (type === 'UNSOLD') {
+            // Descending "Buzzer" tone
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = 'sawtooth';
